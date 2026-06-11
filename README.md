@@ -28,6 +28,12 @@ To run the services in the background:
 docker compose down && docker compose build && docker compose up -d
 ```
 
+To run the services in the interactive mode:
+
+```bash
+docker compose down && docker compose build && docker compose up
+```
+
 ### Viewing Logs
 
 If running in detached mode, view logs with:
