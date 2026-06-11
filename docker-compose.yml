@@ -1,0 +1,26 @@
+services:
+  docker-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: docker-manager
+
+    ports:
+      - "3000:3000"
+      - "80:80"
+
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    networks:
+      - ai-deploy-network
+
+    restart: unless-stopped
+
+networks:
+  ai-deploy-network:
+    name: ai-deploy-network
+    driver: bridge
