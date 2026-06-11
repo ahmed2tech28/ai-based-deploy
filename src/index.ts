@@ -6,6 +6,7 @@ const dockerApp = express();
 const proxyApp = express();
 
 dockerApp.use(express.json());
+dockerApp.use(express.static(process.cwd() + '/public'));
 
 const proxy = httpProxy.createProxyServer({});
 
