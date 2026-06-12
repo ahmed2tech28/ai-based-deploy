@@ -1,4 +1,11 @@
 services:
+  redis:
+    image: redis:alpine
+    container_name: redis
+    networks:
+      - ai-deploy-network
+    restart: unless-stopped
+
   docker-manager:
     build:
       context: .

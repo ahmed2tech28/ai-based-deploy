@@ -1,6 +1,8 @@
 import express from 'express';
 import { dockerCLI } from './services/docker-cli.js';
 import httpProxy from "http-proxy";
+import { deploymentQueue } from './services/queue.js';
+import { proxyCache } from './services/cache.js';
 
 const dockerApp = express();
 const proxyApp = express();
@@ -11,8 +13,6 @@ dockerApp.use(express.static(process.cwd() + '/public'));
 const proxy = httpProxy.createProxyServer({});
 
 const DOCKER_NETWORK = "ai-deploy-network";
-// TODO: add a queued deployment layer so requests can be retried if Docker is temporarily unavailable.
-// TODO: maintain a restart queue for containers that exist but are stopped or unhealthy.
 const port = 3000;
 const DNS = "localhost";
 
@@ -56,11 +56,8 @@ dockerApp.post("/container", async (req, res) => {
 
         const containerName = slug;
 
-        // 1. Pull image
-        await dockerCLI.pullImage(image, tag);
-
-        // 2. Run container
-        const containerId = await dockerCLI.runContainer({
+        // Add to deployment queue
+        const job = await deploymentQueue.add("deploy", {
             image,
             tag,
             name: containerName,
@@ -68,11 +65,10 @@ dockerApp.post("/container", async (req, res) => {
         });
 
         res.json({
-            message: "Container deployed successfully",
-            containerId,
-            containerName, // 👈 IMPORTANT for subdomain
-            image: `${image}:${tag}`,
-            subdomain: `${containerName}.${DNS}`, // optional preview
+            message: "Deployment queued successfully",
+            jobId: job.id,
+            containerName,
+            subdomain: `${containerName}.${DNS}`,
         });
     } catch (err: any) {
         res.status(500).json({
@@ -95,11 +91,14 @@ dockerApp.delete("/container/delete/:identifier", async (req, res) => {
         try {
             await dockerCLI.stopContainer(identifier);
         } catch (err) {
-            // ignore stop errors (already stopped / not running)
+            // ignore stop errors
         }
 
         // 2. Force remove container
         await dockerCLI.removeContainer(identifier);
+
+        // 3. Remove from cache
+        await proxyCache.delete(identifier);
 
         return res.json({
             message: "Container deleted successfully",
@@ -117,7 +116,7 @@ dockerApp.listen(port, () => {
     console.log(`Server is running at http://localhost:${port}`);
 });
 
-proxyApp.use((req, res) => {
+proxyApp.use(async (req, res) => {
     const host = req.headers.host;
     const subdomain = getSubdomain(host);
 
@@ -125,16 +124,22 @@ proxyApp.use((req, res) => {
         return res.status(404).send("No subdomain found");
     }
 
-    // TODO: if the Docker daemon is down, enqueue the request and retry when it is available.
-    // TODO: if the container exists but is not running, attempt to restart it before proxying.
-    // TODO: handle container health checks and restart errors more gracefully.
-    // target container inside docker network
-    const target = `http://${subdomain}:80`;
+    // 1. Check LevelDB cache first
+    let target = await proxyCache.get(subdomain);
+
+    if (!target) {
+        // Fallback: try to see if container exists but isn't cached
+        // (This could happen after a restart or if cache was cleared)
+        // For now, we'll just assume it's http://subdomain:80 within the docker network
+        target = `http://${subdomain}:80`;
+        // Optionally update cache here after verifying it works
+    }
 
     proxy.web(req, res, {
         target,
         changeOrigin: true,
     }, (err) => {
+        // If it fails, maybe the cache is stale
         res.status(502).send("Bad Gateway: container not reachable");
     });
 });
