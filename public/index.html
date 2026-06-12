@@ -78,12 +78,6 @@
 
         <input id="repo" type="text" placeholder="Git Repo URL (e.g. https://github.com/user/app)" />
 
-        <select id="framework">
-            <option value="next">Next.js</option>
-            <option value="react">React</option>
-            <option value="static">Static HTML</option>
-        </select>
-
         <input id="name" type="text" placeholder="Project Name (subdomain)" />
 
         <button onclick="deploy()">Deploy</button>
@@ -94,7 +88,6 @@
     <script>
         async function deploy() {
             const repo = document.getElementById("repo").value;
-            const framework = document.getElementById("framework").value;
             const name = document.getElementById("name").value;
             const result = document.getElementById("result");
 
@@ -114,7 +107,6 @@
                     },
                     body: JSON.stringify({
                         repo,
-                        framework,
                         name
                     })
                 });
