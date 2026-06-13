@@ -80,6 +80,8 @@
 
         <input id="name" type="text" placeholder="Project Name (subdomain)" />
 
+        <input id="outDir" type="text" placeholder="Build Output Directory" value="dist" />
+
         <button onclick="deploy()">Deploy</button>
 
         <div class="result" id="result"></div>
@@ -89,6 +91,8 @@
         async function deploy() {
             const repo = document.getElementById("repo").value;
             const name = document.getElementById("name").value;
+            const outDir = document.getElementById("outDir").value || "dist";
+
             const result = document.getElementById("result");
 
             if (!repo || !name) {
@@ -107,7 +111,8 @@
                     },
                     body: JSON.stringify({
                         repo,
-                        name
+                        name,
+                        outDir
                     })
                 });
 

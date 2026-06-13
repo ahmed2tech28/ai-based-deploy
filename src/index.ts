@@ -116,7 +116,7 @@ dockerApp.delete("/container/delete/:identifier", async (req, res) => {
 
 dockerApp.post("/deploy", async (req, res) => {
     try {
-        let { name, repo } = req.body;
+        let { name, repo, outDir = "dist" } = req.body;
         // let { image, tag = "latest", name } = req.body;
 
         // 🔥 make it subdomain-safe
@@ -134,7 +134,8 @@ dockerApp.post("/deploy", async (req, res) => {
             tag: "latest",
             name: containerName,
             network: DOCKER_NETWORK,
-            repoUrl: repo
+            repoUrl: repo,
+            outDir,
         });
 
         res.json({

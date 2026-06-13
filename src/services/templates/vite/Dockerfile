@@ -47,7 +47,7 @@ FROM nginx:alpine
 RUN rm -rf /usr/share/nginx/html/*
 
 # Copy build output safely (Vite default)
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder /app/${OUT_DIR} /usr/share/nginx/html
 
 # SPA routing support
 RUN echo $'server {\n\

@@ -100,11 +100,13 @@ class DockerCLI {
 
     async buildImage(params: {
         repoUrl: string;
+        outDir: string;
         imageName: string;
     }) {
         const cmd = [
             "docker build",
             `--build-arg REPO_URL=${params.repoUrl}`,
+            `--build-arg OUT_DIR=${params.outDir}`,
             `-t ${params.imageName}:latest`,
             `-f src/services/templates/vite/Dockerfile`,
             `src/services/templates/vite`
