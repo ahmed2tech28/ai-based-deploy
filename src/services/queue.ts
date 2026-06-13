@@ -15,6 +15,7 @@ interface DeploymentData {
     name: string;
     network: string;
     repoUrl: string | null;
+    outDir: string;
 }
 
 export const deploymentWorker = new Worker(
@@ -25,7 +26,8 @@ export const deploymentWorker = new Worker(
             tag,
             name,
             network,
-            repoUrl
+            repoUrl,
+            outDir
         } = job.data;
 
         try {
@@ -36,6 +38,7 @@ export const deploymentWorker = new Worker(
 
                 await dockerCLI.buildImage({
                     repoUrl,
+                    outDir,
                     imageName: imageToRun,
                 });
             } else {
