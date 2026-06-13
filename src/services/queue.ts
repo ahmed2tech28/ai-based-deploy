@@ -14,35 +14,52 @@ interface DeploymentData {
     tag: string;
     name: string;
     network: string;
+    repoUrl: string | null;
 }
 
 export const deploymentWorker = new Worker(
     QUEUE_NAME,
     async (job: Job<DeploymentData>) => {
-        const { image, tag, name, network } = job.data;
-        console.log(`Processing deployment: ${name}`);
+        const {
+            image,
+            tag,
+            name,
+            network,
+            repoUrl
+        } = job.data;
 
         try {
-            // 1. Pull image
-            await dockerCLI.pullImage(image, tag);
+            let imageToRun = image;
 
-            // 2. Run container
+            if (repoUrl) {
+                imageToRun = `deploy-${name}`;
+
+                await dockerCLI.buildImage({
+                    repoUrl,
+                    imageName: imageToRun,
+                });
+            } else {
+                await dockerCLI.pullImage(image, tag);
+            }
+
+            console.log(`Deploying container ${name} with image ${imageToRun}:${tag}`);
             await dockerCLI.runContainer({
-                image,
-                tag,
+                image: imageToRun,
+                tag: "latest",
                 name,
                 network,
             });
 
-            // 3. Cache target
-            const target = `http://${name}:80`;
-            await proxyCache.set(name, target);
+            await proxyCache.set(
+                name,
+                `http://${name}:80`
+            );
 
-            console.log(`Successfully deployed: ${name}`);
-        } catch (err: any) {
-            console.error(`Failed to deploy ${name}:`, err);
-            throw err; // Allow BullMQ to retry
+        } catch (err) {
+            throw err;
         }
     },
-    { connection: redisConnection }
+    {
+        connection: redisConnection,
+    }
 );

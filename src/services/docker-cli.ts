@@ -1,15 +1,47 @@
 import { exec } from "child_process";
+import { spawn } from "child_process";
 
 class DockerCLI {
+    // private run(command: string): Promise<string> {
+    //     return new Promise((resolve, reject) => {
+    //         exec(command, (error, stdout, stderr) => {
+    //             if (error) return reject(stderr || error.message);
+    //             resolve(stdout.trim());
+    //         });
+    //     });
+    // }
+
     private run(command: string): Promise<string> {
         return new Promise((resolve, reject) => {
-            exec(command, (error, stdout, stderr) => {
-                if (error) return reject(stderr || error.message);
-                resolve(stdout.trim());
+            console.log("🚀 EXECUTING:", command);
+
+            const child = spawn(command, {
+                shell: true,
+                stdio: ["inherit", "pipe", "pipe"]
             });
+
+            let output = "";
+
+            child.stdout.on("data", (data) => {
+                const text = data.toString();
+                process.stdout.write(text); // 🔥 live logs
+                output += text;
+            });
+
+            child.stderr.on("data", (data) => {
+                const text = data.toString();
+                process.stderr.write(text); // 🔥 live errors
+                output += text;
+            });
+
+            child.on("close", (code) => {
+                if (code === 0) resolve(output);
+                else reject(new Error(output));
+            });
+
+            child.on("error", reject);
         });
     }
-
     /**
      * Pull image
      */
@@ -64,6 +96,23 @@ class DockerCLI {
      */
     async listContainers() {
         return this.run(`docker ps -a`);
+    }
+
+    async buildImage(params: {
+        repoUrl: string;
+        imageName: string;
+    }) {
+        const cmd = [
+            "docker build",
+            `--build-arg REPO_URL=${params.repoUrl}`,
+            `-t ${params.imageName}:latest`,
+            `-f src/services/templates/vite/Dockerfile`,
+            `src/services/templates/vite`
+        ].join(" ");
+
+        console.log("🚀 EXEC:", cmd);
+
+        return this.run(cmd);
     }
 }
 

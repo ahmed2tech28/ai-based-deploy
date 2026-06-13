@@ -62,6 +62,7 @@ dockerApp.post("/container", async (req, res) => {
             tag,
             name: containerName,
             network: DOCKER_NETWORK,
+            repoUrl: null
         });
 
         res.json({
@@ -107,6 +108,43 @@ dockerApp.delete("/container/delete/:identifier", async (req, res) => {
 
     } catch (err: any) {
         return res.status(500).json({
+            error: err.message || err,
+        });
+    }
+});
+
+
+dockerApp.post("/deploy", async (req, res) => {
+    try {
+        let { name, repo } = req.body;
+        // let { image, tag = "latest", name } = req.body;
+
+        // 🔥 make it subdomain-safe
+        const slug = name
+            .toLowerCase()
+            .replace(/[^a-z0-9-]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "");
+
+        const containerName = slug;
+
+        // Add to deployment queue
+        const job = await deploymentQueue.add("deploy", {
+            image: "nginx",
+            tag: "latest",
+            name: containerName,
+            network: DOCKER_NETWORK,
+            repoUrl: repo
+        });
+
+        res.json({
+            message: "Deployment queued successfully",
+            jobId: job.id,
+            containerName,
+            subdomain: `${containerName}.${DNS}`,
+        });
+    } catch (err: any) {
+        res.status(500).json({
             error: err.message || err,
         });
     }
