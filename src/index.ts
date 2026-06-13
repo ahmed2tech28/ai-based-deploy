@@ -56,6 +56,14 @@ dockerApp.post("/container", async (req, res) => {
 
         const containerName = slug;
 
+        // Check if a container with this name is already running
+        const exists = await dockerCLI.containerExists(containerName, true);
+        if (exists) {
+            return res.status(400).json({
+                error: "Container name is already in use or a running container exists with that name",
+            });
+        }
+
         // Add to deployment queue
         const job = await deploymentQueue.add("deploy", {
             image,
@@ -127,6 +135,14 @@ dockerApp.post("/deploy", async (req, res) => {
             .replace(/^-|-$/g, "");
 
         const containerName = slug;
+
+        // Check if a container with this name is already running
+        const exists = await dockerCLI.containerExists(containerName, false);
+        if (exists) {
+            return res.status(400).json({
+                error: "Container name is already in use or a running container exists with that name",
+            });
+        }
 
         // Add to deployment queue
         const job = await deploymentQueue.add("deploy", {

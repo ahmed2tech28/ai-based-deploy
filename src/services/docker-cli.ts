@@ -98,6 +98,24 @@ class DockerCLI {
         return this.run(`docker ps -a`);
     }
 
+    /**
+     * Check if a container with the given name exists.
+     * If `onlyRunning` is true (default), only checks running containers.
+     */
+    async containerExists(name: string, onlyRunning: boolean = true) {
+        const cmd = onlyRunning
+            ? `docker ps --filter "name=${name}" --format "{{.Names}}"`
+            : `docker ps -a --filter "name=${name}" --format "{{.Names}}"`;
+
+        const out = await this.run(cmd);
+        const lines = out
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+        return lines.includes(name);
+    }
+
     async buildImage(params: {
         repoUrl: string;
         outDir: string;
